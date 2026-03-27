@@ -1,3 +1,8 @@
+# Assumptions
+
+1. Deletion is hard delete (not soft delete). If soft delete is needed, we can add a field for it.
+2. No authentication is required. If needed, we can use the existing auth middleware already available in the project.
+
 # Notes CRUD API (In-Memory)
 
 This project includes a simple CRUD API for a `Notes` application using an in-memory hash-table (no database).
@@ -35,15 +40,36 @@ All endpoints are mounted under: `GET /api/notes`
 ## In-Memory Storage Details
 
 - Notes are stored in a hash table: `notesById` (object dictionary) for fast `GET /notes/:id` and `DELETE /notes/:id`.
-- A counter `nextNoteId` is used to assign the next `id`.
+- IDs are generated as UUIDs.
 - Data resets when the server restarts.
+
+## Tests (Jest)
+
+There was no existing backend test framework initially, so we added **Jest + Supertest**. The tests run against a lightweight Express app that mounts only the Notes routes (no server/port needed).
+
+What it tests:
+
+- A create request with no `title`/`content` returns **400**
+- Creating 4 valid notes returns **201**
+- Getting all notes returns **200** and the expected `count`
+- Getting a note with an invalid id returns **400**
+- Updating with no fields returns **400**
+- Updating valid notes returns **200**
+- Deleting a note returns **200**, and the final list reflects the deletion
+
+Run:
+
+```bash
+cd ..
+npm run test:backend
+```
 
 ## Quick Test (curl)
 
 Create:
 
 ```bash
-curl -X POST http://localhost:4000/api/notes \
+curl -X POST http://localhost:4001/api/notes \
   -H "Content-Type: application/json" \
   -d '{"title":"First","content":"Hello"}'
 ```
@@ -51,19 +77,19 @@ curl -X POST http://localhost:4000/api/notes \
 Get all:
 
 ```bash
-curl http://localhost:4000/api/notes
+curl http://localhost:4001/api/notes
 ```
 
 Get one:
 
 ```bash
-curl http://localhost:4000/api/notes/1
+curl http://localhost:4001/api/notes/<uuid>
 ```
 
 Update:
 
 ```bash
-curl -X PUT http://localhost:4000/api/notes/1 \
+curl -X PUT http://localhost:4001/api/notes/<uuid> \
   -H "Content-Type: application/json" \
   -d '{"content":"Updated text"}'
 ```
@@ -71,7 +97,7 @@ curl -X PUT http://localhost:4000/api/notes/1 \
 Delete:
 
 ```bash
-curl -X DELETE http://localhost:4000/api/notes/1
+curl -X DELETE http://localhost:4001/api/notes/<uuid>
 ```
 
 ## Console Output
