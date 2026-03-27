@@ -1,13 +1,13 @@
 const asyncErrorHandler = require("../middlewares/helpers/asyncErrorHandler");
 const ErrorHandler = require("../utils/errorHandler");
+const { v4: uuidv4, validate: uuidValidate } = require("uuid");
 
 // In-memory hash table (object dictionary) for O(1) reads/deletes by id.
 const notesById = Object.create(null);
-let nextNoteId = 1;
 
 const getNoteObject = (id) => notesById[id];
 
-const isValidNumericId = (id) => typeof id === "string" && /^\d+$/.test(id);
+const isValidUuid = (id) => typeof id === "string" && uuidValidate(id);
 
 const normalizeNoteField = (value, fieldName) => {
   if (value === undefined) return { value: undefined, error: null };
@@ -42,7 +42,7 @@ exports.createNote = asyncErrorHandler(async (req, res, next) => {
   );
   if (contentError) return next(contentError);
 
-  const id = String(nextNoteId++);
+  const id = uuidv4();
   const now = new Date().toISOString();
 
   const note = {
@@ -65,10 +65,7 @@ exports.createNote = asyncErrorHandler(async (req, res, next) => {
 });
 
 exports.getAllNotes = asyncErrorHandler(async (req, res, next) => {
-  const ids = Object.keys(notesById);
-  ids.sort((a, b) => Number(a) - Number(b));
-
-  const notes = ids.map((id) => getNoteObject(id));
+  const notes = Object.keys(notesById).map((id) => getNoteObject(id));
 
   res.status(200).json({
     success: true,
@@ -79,7 +76,7 @@ exports.getAllNotes = asyncErrorHandler(async (req, res, next) => {
 
 exports.getNoteById = asyncErrorHandler(async (req, res, next) => {
   const { id } = req.params;
-  if (!isValidNumericId(id)) {
+  if (!isValidUuid(id)) {
     return next(new ErrorHandler(`Invalid note id: ${id}`, 400));
   }
   const note = getNoteObject(id);
@@ -96,7 +93,7 @@ exports.getNoteById = asyncErrorHandler(async (req, res, next) => {
 
 exports.updateNoteById = asyncErrorHandler(async (req, res, next) => {
   const { id } = req.params;
-  if (!isValidNumericId(id)) {
+  if (!isValidUuid(id)) {
     return next(new ErrorHandler(`Invalid note id: ${id}`, 400));
   }
   const note = getNoteObject(id);
@@ -138,7 +135,7 @@ exports.updateNoteById = asyncErrorHandler(async (req, res, next) => {
 
 exports.deleteNoteById = asyncErrorHandler(async (req, res, next) => {
   const { id } = req.params;
-  if (!isValidNumericId(id)) {
+  if (!isValidUuid(id)) {
     return next(new ErrorHandler(`Invalid note id: ${id}`, 400));
   }
   const note = getNoteObject(id);
@@ -157,4 +154,10 @@ exports.deleteNoteById = asyncErrorHandler(async (req, res, next) => {
     message: `Deleted note with id=${id}`,
   });
 });
+
+// Test-only helper to reset in-memory store between Jest runs.
+// Exported as a non-route function; doesn't affect runtime behavior.
+exports.__resetNotesStore = () => {
+  for (const key of Object.keys(notesById)) delete notesById[key];
+};
 
